@@ -506,6 +506,12 @@ public static class DoorGenerator
             return null;
         }
 
+        // Lord British's castle, top floor: nobody can open these
+        if (minZ == 50 && y == 1629 && x is >= 1369 and <= 1370)
+        {
+            return null;
+        }
+
         // Ilshenar ruins
         if (m_Map == Map.Ilshenar && x is >= 644 and <= 670 && y is >= 925 and <= 941 || x == 985 && y == 994)
         {
