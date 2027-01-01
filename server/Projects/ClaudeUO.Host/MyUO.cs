@@ -49,7 +49,7 @@ public static class MyUO
             }
 
             var found = new JsonArray();
-            foreach (var shard in LoginServer.Shards(root))
+            foreach (var shard in LoginServer.Shards(root).Where(s => !HostSettings.Load(s).Hidden))
             {
                 if (WorldMap.Ask(shard, $"paperdoll {name}") is { } reply && reply.StartsWith('[') && JsonNode.Parse(reply) is JsonArray list)
                 {

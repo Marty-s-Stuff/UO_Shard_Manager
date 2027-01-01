@@ -14,6 +14,7 @@
 <div class="acts"><select id="shard"></select><button class="btn" id="defaults">Restore defaults</button><button class="btn main" id="save">Save settings</button></div></header>
 <div class="box"><h2>Name</h2>
  <div class="field"><div>Shard name players see<small>in the game's shard list and the panel's Shards list; the game's list changes right away. Its folder and commands keep the folder name. Empty = the folder name</small></div><input id="displayName" style="width:220px" maxlength="21"></div>
+ <div class="field"><div>Who sees it<small>Hidden: left out of the game's shard list, except for accounts you tick it for on the <a href="players.html" style="color:var(--amber)">Accounts</a> page. GameMasters and above always see it. Changes right away; anyone already playing stays</small></div><select id="hidden"><option value="">Available</option><option value="1">Hidden</option></select></div>
 </div>
 <div class="row">
  <div class="col"><div class="box"><h2>Saving and backups</h2>
@@ -103,6 +104,8 @@ const timeList = input => input.value.split(",").map(t => t.trim()).filter(Boole
 function fill(s, saveMinutes) {
   document.getElementById("displayName").value = s.displayName ?? "";
   document.getElementById("displayName").placeholder = picker.value;
+  // Not from the defaults: restoring those must never show a hidden shard to everyone.
+  if (s.saveMinutes !== undefined) document.getElementById("hidden").value = s.hidden ? "1" : "";
   const copy = document.getElementById("copyWorldFrom");
   copy.replaceChildren(el("option", null, "Off"), ...shardNames.filter(n => n !== picker.value).map(n => el("option", null, n)));
   copy.options[0].value = "";
@@ -129,6 +132,8 @@ function fill(s, saveMinutes) {
 
 async function load() {
   loaded = await getJson(shardUrl(picker.value, "settings"));
+  // Players don't reach it through the login server, so it's in no shard list.
+  document.getElementById("hidden").closest(".field").style.display = loaded.own ? "none" : "";
   fill(loaded, loaded.saveMinutes);
 }
 
@@ -138,6 +143,7 @@ document.getElementById("save").onclick = async () => {
   const s = structuredClone(loaded);
   s.saveMinutes = fields.saveMinutes.get();
   s.displayName = document.getElementById("displayName").value.trim();
+  s.hidden = document.getElementById("hidden").value === "1";
   s.copyWorldFrom = document.getElementById("copyWorldFrom").value;
   s.backups.enabled = fields.backupsEnabled.get();
   s.backups.times = timeList(times);

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M15 1.5 L27 6.5 V15 C27 22.5 21.5 27 15 28.5 C8.5 27 3 22.5 3 15 V6.5 Z' fill='none' stroke='%23e0a44a' stroke-width='2.4'/%3E%3Cpath d='M15 6.5 L20.5 11 L18.5 20.5 L15 23.5 L11.5 20.5 L9.5 11 Z' fill='%23e0a44a'/%3E%3Cpath d='M15 6.5 L9.5 11 L11.5 20.5 L15 23.5 Z' fill='%23b07a2c'/%3E%3C/svg%3E"><title>UO Shard Manager — accounts</title>
 <link rel="stylesheet" href="panel.css?v=5"><script>if(localStorage.theme)document.documentElement.dataset.theme=localStorage.theme</script>
-<style>body{width:auto;height:auto;min-height:100vh}td select,td input{padding:6px 10px}.console{height:auto;max-height:260px;overflow:auto;white-space:pre-wrap}</style></head><body>
+<style>body{width:auto;height:auto;min-height:100vh}td select,td input{padding:6px 10px}.console{height:auto;max-height:260px;overflow:auto;white-space:pre-wrap}
+details.shards{position:relative;display:inline-block}details.shards>div{position:absolute;z-index:5;min-width:220px;max-height:300px;overflow:auto;padding:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}details.shards label{display:flex;gap:8px;align-items:center;padding:5px;white-space:nowrap}details.shards summary{display:inline-block}</style></head><body>
 <nav>
   <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1.5 L27 6.5 V15 C27 22.5 21.5 27 15 28.5 C8.5 27 3 22.5 3 15 V6.5 Z" fill="none" stroke="#e0a44a" stroke-width="2"/><path d="M15 6.5 L20.5 11 L18.5 20.5 L15 23.5 L11.5 20.5 L9.5 11 Z" fill="#e0a44a"/><path d="M15 6.5 L9.5 11 L11.5 20.5 L15 23.5 Z" fill="#b07a2c"/><path d="M15 6.5 L20.5 11 L15 13 L9.5 11 Z" fill="#f3cd86"/></svg>UO Shard Manager</div>
   <a href="loginserver.html">⚿&nbsp; Login server</a><a href="/">▦&nbsp; Shards</a><a class="on" href="players.html">♟&nbsp; Accounts</a><a href="backups.html">⟲&nbsp; Backups</a><a href="analytics.html">◔&nbsp; Analytics</a><a href="staff.html">☺&nbsp; Staff</a><a href="stafflog.html">☰&nbsp; Staff log</a><a href="updates.html">⇪&nbsp; Updates</a><a href="settings.html">⚙&nbsp; Shard settings</a><a href="host.html">⚑&nbsp; Host settings</a>
@@ -9,7 +10,7 @@
   <div class="foot"><span id="signedIn">Signed in</span><br><a href="/logout" style="padding:0">Log out</a></div>
 </nav>
 <main>
-<header><div><h1>Accounts</h1><div class="sub">Everyone who can log in. An account works on every shard, at one level. Start and stop the login server on the <a href="loginserver.html">Login server</a> page.</div></div></header>
+<header><div><h1>Accounts</h1><div class="sub">Everyone who can log in. One login for every shard, at one level. Players and Counselors see the shards ticked for them. Start and stop the login server on the <a href="loginserver.html">Login server</a> page.</div></div></header>
 <div class="box"><h2>New accounts <small>who can make one; you can always add accounts yourself below</small></h2>
  <div class="field"><div>Who can make an account<small id="signupNote"></small></div><select id="signupMode"><option value="invite">Invite only</option><option value="ask">Sign-up, you approve each one</option><option value="open">Open sign-up</option><option value="login">Open sign-up and first login</option></select></div>
  <div class="field" id="perAddressRow"><div>New accounts per address a day<small>made at first login; stops one person filling the list</small></div><input id="autoCreatePerAddress" style="width:80px"></div>
@@ -47,6 +48,26 @@ function levelSelect(levels, value) {
   s.value = value;
   return s;
 }
+
+// The shards an account gets in the game's list. Its own ticks count first; otherwise whether the shard is hidden
+// (Shard settings). GameMasters and above see them all.
+function shardPicker(a) {
+  if (!["Player", "Counselor"].includes(a.accessLevel)) return el("span", "hint", "every shard");
+  const box = el("details", "shards"), sum = el("summary", "btn"), list = el("div");
+  const count = () => { sum.textContent = `${list.querySelectorAll("input:checked").length} of ${info.shards.length} ▾`; };
+  list.append(...info.shards.map(s => {
+    const row = el("label"), tick = el("input"); tick.type = "checkbox";
+    tick.checked = a.shardAccess?.[s.name] ?? !s.hidden;
+    tick.onchange = async () => { if (!await send("shard-access", { username: a.username, shard: s.name, allowed: tick.checked })) tick.checked = !tick.checked; count(); };
+    row.append(tick, document.createTextNode(s.displayName || s.name));
+    if (s.hidden) row.append(el("span", "chip", "hidden"));
+    return row;
+  }));
+  if (!info.shards.length) list.append(el("span", "hint", "No shards yet."));
+  box.append(sum, list); count();
+  return box;
+}
+document.addEventListener("click", e => { for (const d of document.querySelectorAll("details.shards[open]")) if (!d.contains(e.target)) d.open = false; });
 
 const signupMode = document.getElementById("signupMode");
 const signupNotes = {
@@ -91,14 +112,15 @@ async function load() {
   // Account rows are left alone while one of their fields is being used. A shard page's "Account ›" names one
   // (?account=), which is marked and scrolled to once.
   const table = document.getElementById("accounts");
-  if (table.contains(document.activeElement)) return;
-  const ah = el("tr"); for (const t of ["Name", "Level", ""]) ah.append(el("th", null, t));
+  if (table.contains(document.activeElement) || table.querySelector("details[open]")) return;
+  const ah = el("tr"); for (const t of ["Name", "Level", "Shards", ""]) ah.append(el("th", null, t));
   table.replaceChildren(ah, ...info.accounts.map(a => {
     const tr = el("tr"), level = levelSelect(info.levels, a.accessLevel);
     level.onchange = async () => { await send("change", { username: a.username, accessLevel: level.value }); load(); };
     const name = el("td", null, a.username); if (a.banned) name.append(el("span", "chip", "banned"));
     if (a.username.toLowerCase() === accountFocus) { tr.style.boxShadow = "inset 3px 0 var(--amber)"; if (!accountFocused) { accountFocused = true; requestAnimationFrame(() => tr.scrollIntoView({ block: "center" })); } }
     const levelCell = el("td"); levelCell.append(level);
+    const shardCell = el("td"); shardCell.append(shardPicker(a));
     const acts = el("td"); acts.style.textAlign = "right";
     const box = el("div", "acts"); box.style.justifyContent = "flex-end";
     box.append(
@@ -106,7 +128,7 @@ async function load() {
       actionButton(a.banned ? "Unban" : "Ban", a.banned ? null : "stop", async () => { await send("change", { username: a.username, banned: !a.banned }); load(); }),
       actionButton("Remove", "stop", async () => { if (confirm(`Remove ${a.username}? Their characters stay on the shards, but nobody can log in with it.`)) { await send("remove", { username: a.username }); load(); } }));
     acts.append(box);
-    tr.append(name, levelCell, acts);
+    tr.append(name, levelCell, shardCell, acts);
     return tr;
   }));
   if (!info.accounts.length) { const empty = el("tr"); empty.append(el("td", "hint", "No accounts yet. Make yours first, as Owner.")); table.append(empty); }

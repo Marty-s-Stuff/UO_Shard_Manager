@@ -302,7 +302,7 @@ public static partial class PanelUsers
             ["api", "shards", _, "command"] => "console",
             ["api", "shards", _, "backup"] or ["api", "shards", _, "backups", ..] => "backups",
             ["api", "shards", _, "start" or "stop" or "restart" or "save"] => "shards",
-            ["api", "login", "add" or "change" or "remove" or "invite" or "cancel-invite"] => "players",
+            ["api", "login", "add" or "change" or "shard-access" or "remove" or "invite" or "cancel-invite"] => "players",
             ["api", "login", "backup" or "restore-backup"] => "backups",
             _ => "settings"
         };

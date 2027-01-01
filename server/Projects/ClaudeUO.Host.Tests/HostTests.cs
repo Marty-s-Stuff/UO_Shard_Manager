@@ -646,4 +646,36 @@ public class ReviewFixTests
         PanelUsers.StartInvite(root.Path, manager, "c@example.com", ["players"]);
         Assert.Equal(["admin"], PanelUsers.SetOwner(root.Path, "second", "second password"));
     }
+
+    [Fact]
+    public void A_hidden_shard_is_seen_only_by_staff_and_by_accounts_let_in()
+    {
+        using var root = new TempRoot();
+        root.AddShard("open", 3401);
+        root.AddShard("secret", 3402);
+        var hidden = new Shard(root.Path, "secret");
+        var settings = HostSettings.Load(hidden);
+        settings.Hidden = true;
+        settings.Save(hidden);
+        LoginServer.SetAccount(root.Path, "friend", "secret1", "Player", false, true);
+
+        string[] Seen() => LoginServer.Shards(root.Path).Where(s => LoginServer.MaySee(LoginServer.LoadAccounts(root.Path)[0], s)).Select(s => s.Name).ToArray();
+        Assert.Equal(["open"], Seen());
+
+        LoginServer.SetShardAccess(root.Path, "FRIEND", "secret", true);
+        LoginServer.SetShardAccess(root.Path, "friend", "open", false);
+        Assert.Equal(["secret"], Seen());
+
+        // A new password or level leaves the ticks as they were; staff see all whatever is ticked.
+        LoginServer.SetAccount(root.Path, "friend", "secret2", "Counselor", null, false);
+        Assert.Equal(["secret"], Seen());
+        LoginServer.SetAccount(root.Path, "friend", null, "GameMaster", null, false);
+        Assert.Equal(["open", "secret"], Seen());
+
+        // Back to what the shard itself says: nothing is kept for the account any more.
+        LoginServer.SetShardAccess(root.Path, "friend", "secret", false);
+        LoginServer.SetShardAccess(root.Path, "friend", "open", true);
+        Assert.Null(LoginServer.LoadAccounts(root.Path)[0].ShardAccess);
+        Assert.Throws<HostException>(() => LoginServer.SetShardAccess(root.Path, "nobody", "open", true));
+    }
 }

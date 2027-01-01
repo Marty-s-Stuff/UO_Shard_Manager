@@ -15,6 +15,10 @@ public sealed class HostSettings
     [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = "";
 
+    // Left out of the players' shard list, except for accounts allowed in on the Accounts page (LoginServer.MaySee).
+    [JsonPropertyName("hidden")]
+    public bool Hidden { get; set; }
+
     [JsonPropertyName("controlPort")]
     public int ControlPort { get; set; }
 

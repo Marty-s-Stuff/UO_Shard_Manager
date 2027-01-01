@@ -43,6 +43,7 @@ function card(s) {
   const c = el("div", "card");
   const name = el("div", "name"), inner = el("div");
   inner.append(el("b", null, s.displayName || s.shard), el("small", null, `${s.displayName ? s.shard + " · " : ""}${s.eraName || "?"} era · port ${s.gamePort}`));
+  if (s.hidden) inner.querySelector("b").append(el("span", "chip", "hidden"));
   name.append(inner);
 
   const pill = el("span", "pill " + (running ? "run" : failed ? "bad" : "off"));

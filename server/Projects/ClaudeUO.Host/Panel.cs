@@ -339,6 +339,7 @@ public static class Panel
                 "remove" => $"removed account {Text("username")}",
                 "change" => $"changed account {Text("username")}" + (form["banned"]?.GetValue<bool>() switch { true => ": banned", false => ": unbanned", _ => "" })
                     + (Text("accessLevel") is { } level ? $", level {level}" : "") + (Text("password") != null ? ", new password" : ""),
+                "shard-access" => $"{(form["allowed"]!.GetValue<bool>() ? "let" : "kept")} account {Text("username")} {(form["allowed"]!.GetValue<bool>() ? "into" : "out of")} shard {Text("shard")}",
                 "invite" => $"invited {Text("email")}",
                 "restore-backup" => $"restored login backup {Text("name")}",
                 _ => action
@@ -425,6 +426,11 @@ public static class Panel
                 case "change":
                     {
                         LoginServer.SetAccount(root, Text("username") ?? "", Text("password"), Text("accessLevel"), form["banned"]?.GetValue<bool>(), false);
+                        break;
+                    }
+                case "shard-access":
+                    {
+                        LoginServer.SetShardAccess(root, Text("username") ?? "", Text("shard") ?? "", form["allowed"]!.GetValue<bool>());
                         break;
                     }
                 case "remove":
@@ -862,11 +868,13 @@ public static class Panel
             ["levels"] = new JsonArray(LoginServer.Levels.Select(l => (JsonNode)l).ToArray()),
             ["accounts"] = new JsonArray(LoginServer.LoadAccounts(root).Select(a => (JsonNode)new JsonObject
             {
-                ["username"] = a.Username, ["accessLevel"] = a.AccessLevel, ["banned"] = a.Banned
+                ["username"] = a.Username, ["accessLevel"] = a.AccessLevel, ["banned"] = a.Banned,
+                ["shardAccess"] = JsonSerializer.SerializeToNode(a.ShardAccess)
             }).ToArray()),
             ["shards"] = new JsonArray(LoginServer.Shards(root).Select(s => (JsonNode)new JsonObject
             {
-                ["name"] = s.Name, ["port"] = s.GamePort(), ["running"] = s.IsHosted()
+                ["name"] = s.Name, ["port"] = s.GamePort(), ["running"] = s.IsHosted(),
+                ["displayName"] = HostSettings.Load(s).DisplayName, ["hidden"] = HostSettings.Load(s).Hidden
             }).ToArray()),
             // ReadWrite share: the login server may be appending at this moment.
             ["log"] = File.Exists(log)

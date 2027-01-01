@@ -37,6 +37,7 @@ public static class ShardReport
         {
             ["shard"] = shard.Name,
             ["displayName"] = HostSettings.Load(shard).DisplayName,
+            ["hidden"] = HostSettings.Load(shard).Hidden,
             ["gamePort"] = shard.GamePort(),
             ["state"] = StateOf(hosted, state),
             ["memoryMB"] = memoryMB,

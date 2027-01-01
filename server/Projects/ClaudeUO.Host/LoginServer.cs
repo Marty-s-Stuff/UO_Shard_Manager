@@ -54,7 +54,10 @@ public static class LoginServer
         public HostSettings.BackupSettings Backups { get; init; } = new();
     }
     // Email: where a lost-password link goes; empty for accounts made in the panel.
-    public sealed record Account(string Username, string Password, string AccessLevel, bool Banned, string Email = "");
+    // ShardAccess: only the shards set for this account by hand (folder name, may enter or not); for every other one
+    // the shard's own Hidden setting counts, so new accounts and new shards need nothing written here.
+    public sealed record Account(string Username, string Password, string AccessLevel, bool Banned, string Email = "",
+        Dictionary<string, bool>? ShardAccess = null);
 
     // ModernUO's AccessLevel names, lowest first.
     public static readonly string[] Levels = ["Player", "Counselor", "GameMaster", "Seer", "Administrator", "Developer", "Owner"];
@@ -169,7 +172,7 @@ public static class LoginServer
 
             var old = i >= 0 ? list[i] : new Account(username, "", "Player", false);
             var updated = new Account(old.Username, password != null ? Hasher.Hash(password) : old.Password,
-                level ?? old.AccessLevel, banned ?? old.Banned, email ?? old.Email);
+                level ?? old.AccessLevel, banned ?? old.Banned, email ?? old.Email, old.ShardAccess);
             if (i >= 0)
             {
                 list[i] = updated;
@@ -189,6 +192,36 @@ public static class LoginServer
             Tries.TryRemove(username, out _);
         }
     }
+
+    /// <summary>Lets an account into one shard, or keeps it out.</summary>
+    public static void SetShardAccess(string root, string username, string shard, bool allowed)
+    {
+        var hidden = HostSettings.Load(new Shard(root, shard)).Hidden;
+        lock (AccountsLock)
+        {
+            var list = LoadAccounts(root);
+            var i = list.FindIndex(a => a.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+            if (i < 0)
+            {
+                throw new HostException($"no account {username}");
+            }
+
+            var access = list[i].ShardAccess ?? [];
+            access.Remove(shard);
+            if (allowed == hidden)
+            {
+                access[shard] = allowed;
+            }
+
+            list[i] = list[i] with { ShardAccess = access.Count > 0 ? access : null };
+            File.WriteAllText(AccountsFile(root), JsonSerializer.Serialize(list, Json));
+        }
+    }
+
+    /// <summary>Whether the account gets this shard in its list. GameMasters and above always do.</summary>
+    public static bool MaySee(Account account, Shard shard) =>
+        account.AccessLevel is not ("Player" or "Counselor") ||
+        (account.ShardAccess?.TryGetValue(shard.Name, out var allowed) == true ? allowed : !HostSettings.Load(shard).Hidden);
 
     public static void RemoveAccount(string root, string username)
     {
@@ -394,7 +427,8 @@ public static class LoginServer
                     return;
                 }
 
-                var shards = Shards(root);
+                // The pick below is a place in this list, so a shard left out can't be entered either.
+                var shards = Shards(root).Where(shard => MaySee(account, shard)).ToList();
                 await s.WriteAsync(ShardList(shards));
 
                 // Until the pick, skip the other packets a client sends at the login screen.
